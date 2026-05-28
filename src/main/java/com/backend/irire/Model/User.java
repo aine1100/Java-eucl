@@ -28,7 +28,10 @@ public class User {
     @Enumerated(EnumType.STRING)
     private UserRoles role;
 
+    @Column(unique=true,nullable = false,length=12)
     private String phone;
+
+    @Column(unique=true,nullable = false,length=16)
     private String nationalId;
 
     private boolean enabled;

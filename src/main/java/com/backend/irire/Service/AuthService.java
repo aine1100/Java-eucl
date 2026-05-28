@@ -45,14 +45,27 @@ public class AuthService {
             throw new IllegalArgumentException("Email already exists, please use another email");
         }
 
+        // Validate phone number format (Rwandan numbers: local 078/072/079 (10 digits) or international 25078/25072/25079 (12 digits))
+        String phone = userAuthRequest.getPhone();
+        if (phone == null || !phone.matches("^(?:0(78|72|79)\\d{7}|250(78|72|79)\\d{8})$")) {
+            throw new IllegalArgumentException("Phone number must be a valid Rwandan number: either start with 078/072/079 (10 digits) or 25078/25072/25079 (12 digits)");
+        }
+        // Validate national ID is exactly 16 digits and not the same as phone
+        String nationalId = userAuthRequest.getNationalId();
+        if (nationalId == null || !nationalId.matches("^\\d{16}$")) {
+            throw new IllegalArgumentException("National ID must be exactly 16 digits");
+        }
+        if (nationalId.equals(phone)) {
+            throw new IllegalArgumentException("National ID must not be the same as phone number");
+        }
         User user = new User();
         user.setEmail(userAuthRequest.getEmail());
         user.setPassword(passwordEncoder.encode(userAuthRequest.getPassword()));
         user.setFirstName(userAuthRequest.getFirstName());
         user.setLastName(userAuthRequest.getLastName());
         user.setRole(userAuthRequest.getRole());
-        user.setPhone(userAuthRequest.getPhone());
-        user.setNationalId(userAuthRequest.getNationalId());
+        user.setPhone(phone);
+        user.setNationalId(nationalId);
         user.setEnabled(false); // Disable until OTP verification
 
         String otp = String.format("%06d", new Random().nextInt(999999));
@@ -113,20 +126,42 @@ public class AuthService {
         return user;
     }
 
-    public String requestPasswordReset(String email) {
-        Optional<User> userOpt = userRepository.findByEmail(email);
-        if (userOpt.isPresent()) {
-            User user = userOpt.get();
-            String token = UUID.randomUUID().toString();
-            user.setResetToken(token);
-            user.setResetTokenCreatedAt(LocalDateTime.now());
-            userRepository.save(user);
+    // New login method for LoginRequest (email & password only)
+    public User loginUser(String email, String password) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-            mailService.sendEmail(user.getEmail(), "Password Reset Request", 
-                "Your password reset token is: " + token + ". It expires in " + resetTokenExpirationMinutes + " minutes.");
+        if (!user.isEnabled()) {
+            throw new IllegalArgumentException("Please verify your email using OTP first.");
         }
-        return "If the email exists, a reset token has been sent.";
+
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(email, password)
+            );
+        } catch (BadCredentialsException e) {
+            throw new IllegalArgumentException("Invalid email or password");
+        }
+        return user;
     }
+
+
+    public String resendOtp(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (user.isEnabled()) {
+            return "User is already verified. No OTP needed.";
+        }
+        // generate new OTP
+        String otp = String.format("%06d", new Random().nextInt(999999));
+        user.setVerificationOtp(otp);
+        user.setOtpCreatedAt(LocalDateTime.now());
+        userRepository.save(user);
+        mailService.sendEmail(user.getEmail(), "Account Verification OTP",
+                "Your new verification OTP is: " + otp + ". It expires in " + otpExpirationMinutes + " minutes.");
+        return "A new OTP has been sent to your email.";
+    }
+
 
     public String resetPassword(String token, String newPassword) {
         User user = userRepository.findByResetToken(token)

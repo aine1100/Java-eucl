@@ -17,8 +17,7 @@ public class MailService {
         message.setTo(to);
         message.setSubject(subject);
         message.setText(text);
-        // Note: mailSender.send(message) might fail if mock SMTP is not running. 
-        // We'll wrap in try-catch to allow app to continue if mail fails during dev.
+       
         try {
             mailSender.send(message);
         } catch (Exception e) {
