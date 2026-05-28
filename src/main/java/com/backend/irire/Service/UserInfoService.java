@@ -20,19 +20,17 @@ public class UserInfoService implements UserDetailsService {
     }
 
     @Override
-    public UserDetails loadUserByUsername(String id) throws UsernameNotFoundException {
-        User users = userRepository.findById(Long.valueOf(id)).orElse(null);
-        if(users == null){
-            throw new UsernameNotFoundException(id + " not found");
-        }
+    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException(email + " not found"));
 
-        List<SimpleGrantedAuthority> authorities = (users.getRole() != null)
-                ? List.of(new SimpleGrantedAuthority(users.getRole().toString()))
+        List<SimpleGrantedAuthority> authorities = (user.getRole() != null)
+                ? List.of(new SimpleGrantedAuthority(user.getRole().toString()))
                 : Collections.emptyList();
 
         return new org.springframework.security.core.userdetails.User(
-                users.getEmail(),
-                users.getPassword(),
+                user.getEmail(),
+                user.getPassword(),
                 authorities
         );
     } 
