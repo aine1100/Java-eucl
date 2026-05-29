@@ -33,6 +33,10 @@ public class JwtService {
         return extractClaim(token, claims -> claims.get("email", String.class));
     }
 
+    public String extractRole(String token) {
+        return extractClaim(token, claims -> claims.get("role", String.class));
+    }
+
     public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
         final Claims claims = extractAllClaims(token);
         return claimsResolver.apply(claims);
@@ -45,12 +49,14 @@ public class JwtService {
     public String generateAccessToken(User user) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("email", user.getEmail());
+        claims.put("role", user.getRole() != null ? user.getRole().name() : null);
         return createToken(claims, user.getId().toString(), accessTokenExpiration);
     }
 
     public String generateRefreshToken(User user) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("email", user.getEmail());
+        claims.put("role", user.getRole() != null ? user.getRole().name() : null);
         return createToken(claims, user.getId().toString(), refreshTokenExpiration);
     }
 
@@ -65,8 +71,9 @@ public class JwtService {
     }
 
     public boolean validateToken(String token, UserDetails userDetails) {
-        final String userId = extractId(token);
-        return (userId.equals(userDetails.getUsername()) && !isTokenExpired(token));
+        // Compare email from token against UserDetails username (which is the email)
+        final String emailFromToken = extractEmail(token);
+        return (emailFromToken != null && emailFromToken.equals(userDetails.getUsername()) && !isTokenExpired(token));
     }
 
     private boolean isTokenExpired(String token) {
