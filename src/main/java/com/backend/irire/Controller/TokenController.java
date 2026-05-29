@@ -21,7 +21,7 @@ public class TokenController {
     }
 
     @PostMapping("/purchase")
-    @PreAuthorize("hasRole('ROLE_CUSTOMER')")
+    @PreAuthorize("hasAuthority('ROLE_CUSTOMER')")
     public ResponseEntity<?> purchaseToken(@RequestBody TokenPurchaseRequest request) {
         try {
             PurchasedToken token = tokenService.purchaseToken(request.getMeterNumber(), request.getAmount());
@@ -43,7 +43,7 @@ public class TokenController {
     }
 
     @GetMapping("/validate/{token}")
-    @PreAuthorize("hasRole('ROLE_CUSTOMER')")
+    @PreAuthorize("hasAuthority('ROLE_CUSTOMER')")
     public ResponseEntity<?> validateToken(@PathVariable String token) {
         try {
             String response = tokenService.validateToken(token);
@@ -54,7 +54,7 @@ public class TokenController {
     }
 
     @GetMapping("/meter/{meterNumber}")
-    @PreAuthorize("hasAnyRole('ROLE_CUSTOMER', 'ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_CUSTOMER', 'ROLE_ADMIN')")
     public ResponseEntity<?> getTokensByMeter(@PathVariable String meterNumber, Pageable pageable) {
         try {
             Page<TokenResponse> page = tokenService.getTokensByMeter(meterNumber, pageable).map(t -> TokenResponse.builder()
